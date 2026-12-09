@@ -50,10 +50,10 @@ Known from the model (defaults are assumptions to confirm):
 
 ### Notes
 
-- Timing window: clock-to-q + next setup ≤ 0.8 × bit → **57.1 ps** (stage 1), **114.3 ps** (stage 2) (timing derivations, not in the repo yet)
-- Latch delay estimate: 1.5 × 3.956 = **5.934 ps** per CML stage (timing derivations, same as `tpd` in `mux2_cml_hr.va`)
+- Timing window: clock-to-q + next setup ≤ 0.8 × bit: 57.1 ps (stage 1), 114.3 ps (stage 2) (timing derivations, not in the repo yet)
+- Latch delay estimate: 1.5 × 3.956 = 5.934 ps per CML stage (timing derivations, same as `tpd` in `mux2_cml_hr.va`)
 - Supply: 0.7 V core, but the model defaults `vdd` to 1.0 V and nothing overrides it (docs [README](../README.md), `rx_deser_path.va`)
-- Count: 6 per path → **12** in the receiver (`rx_deser_path.va`)
+- Count: 6 per path, 12 in the receiver (`rx_deser_path.va`)
 - In from [rx_dec_retime](rx_dec_retime.md), out to the inline CML-to-CMOS conversion ([rx_deser_path](rx_deser_path.md))
 - Not specified yet: tail current, load, power, area, noise
 
@@ -61,14 +61,14 @@ Known from the model (defaults are assumptions to confirm):
 
 | Topology | Pros | Cons |
 |---|---|---|
-| **5-latch master-slave CML** | the standard one (Kehrer et al., 40 Gb/s); outputs line up, which the next stage expects; static latch works over 5–20 Gb/s (Zhang et al.) | 5 tail currents always on; 3 transistors stacked → tight headroom at 0.7 V |
+| 5-latch master-slave CML | the standard one (Kehrer et al., 40 Gb/s); outputs line up, which the next stage expects; static latch works over 5–20 Gb/s (Zhang et al.) | 5 tail currents always on; 3 transistors stacked, so headroom is tight at 0.7 V |
 | TSPC for stages 1–2 | no static current; no headroom problem; TSPC demux tree up to 60 Gb/s, works from 0.6–1.2 V (Sadiye et al.); our TSPC cell passes 14 Gb/s in ASAP7 at 0.7 V ([demux2_cmos](demux2_cmos.md) Sizing) | CML-to-CMOS moves to the front of the tree; needs CMOS clocks at 3.5 / 7 GHz |
 
 ### Choice
 
-- **5-latch master-slave, static CML latches** (keeping CML for now)
+- 5-latch master-slave, static CML latches (keeping CML for now)
   - standard topology for these rates
-  - aligned outputs → matches what [rx_deser_path](rx_deser_path.md) assumes
+  - aligned outputs, which is what [rx_deser_path](rx_deser_path.md) assumes
   - static latch keeps working if the data rate changes
   - no shunt peaking: 71.43 ps per bit is ~12× the latch delay estimate
   - implement from: Zhang et al. 2009 (full text open, five latches)
@@ -84,9 +84,9 @@ Known from the model (defaults are assumptions to confirm):
 
 ### Open questions
 
-- **Supply and headroom:** model runs at `vdd` = 1.0 V, so these lanes sit around 0.85 V, not 0.55 V like the rest of the CML. At 0.7 V a 3-high latch has no room for a 0.3 V swing (measured, see Sizing research) → separate supply, low-voltage latch (Chalvatzis et al.), or TSPC
-- Should stages 1–2 be TSPC? The TSPC cell passes 14 Gb/s in ASAP7 on its own ([demux2_cmos](demux2_cmos.md) Sizing) → all 6 CML cells per path could go. Still needs a 14 Gb/s CML-to-CMOS and CMOS clocks at 7 / 3.5 GHz
-- No bias input on the model yet; which [Biasing](../Biasing/README.md) block feeds the 5 tail currents?
+- Supply and headroom: model runs at `vdd` = 1.0 V, so these lanes sit around 0.85 V, not 0.55 V like the rest of the CML. At 0.7 V a 3-high latch has no room for a 0.3 V swing (measured, see Sizing research). Options: separate supply, low-voltage latch (Chalvatzis et al.), or TSPC
+- Should stages 1–2 be TSPC? The TSPC cell passes 14 Gb/s in ASAP7 on its own ([demux2_cmos](demux2_cmos.md) Sizing), so all 6 CML cells per path could go. Still needs a 14 Gb/s CML-to-CMOS and CMOS clocks at 7 / 3.5 GHz
+- No bias input on the model yet. [rx_bias](../Biasing/rx_bias.md) already makes `ib_demux[11:0]`, 100 µA per cell, but the wires end at the top level. The cell needs an `ib` pin and the wire run down to it ([Biasing](../Biasing/README.md))
 - Clock-to-q is zero in the model; with a real delay, check the margin into stage 2 and into the CML-to-CMOS
 - Timing derivations need to go in the repo
 
@@ -99,17 +99,17 @@ Known from the model (defaults are assumptions to confirm):
 
 ## Sizing research
 
-- **Doesn't work in ASAP7 at 0.7 V.** The 3-high CML latch has no headroom and fails at every sizing tried
-- **Works at 1.0 V** (the model's default `vdd`) with sizing D below, every corner tried
-- **Setup:** ASAP7 r1p7 BSIM-CMG from OSNAP7 v0.2.1 (the version `.flows/env/osnap7.nix` pins), ngspice 45, l = 20 nm, sized in fins. Corners tt / ss / ff at −40, 27, 125 °C. Random bit pattern in, every output bit checked
-- Power = average supply current × supply, start-up included → upper bound
+- Doesn't work in ASAP7 at 0.7 V. The 3-high CML latch has no headroom and fails at every sizing tried
+- Works at 1.0 V (the model's default `vdd`) with sizing D below, every corner tried
+- Setup: ASAP7 r1p7 BSIM-CMG from OSNAP7 v0.2.1 (the version `.flows/env/osnap7.nix` pins), ngspice 45, l = 20 nm, sized in fins. Corners tt / ss / ff at −40, 27, 125 °C. Random bit pattern in, every output bit checked
+- Power = average supply current × supply, start-up included, so it's an upper bound
 - Clock driven with its common mode 0.3 V below the data's (the clock pair sits under the data pair), like a level-shifted CML clock buffer would
 
 ### Target specs
 
 - Every bit right, earlier bit on `q0`, both outputs change on the falling edge (`demux2_cml.va`)
 - 14 Gb/s (stage 1) and 7 Gb/s (stage 2)
-- clock-to-q + next setup < **57.1 ps** / **114.3 ps**; one CML stage estimated 5.934 ps (timing derivations)
+- clock-to-q + next setup < 57.1 ps / 114.3 ps; one CML stage estimated 5.934 ps (timing derivations)
 - 0.3 V per leg (0.6 Vppd) (`demux2_cml.va`, `v_swing`)
 - 0.7 V core supply; model defaults to 1.0 V
 - Load: one next-stage latch input per output
@@ -117,15 +117,15 @@ Known from the model (defaults are assumptions to confirm):
 ### Sizing method
 
 - Swing first: I × R = 0.3 V
-- Latch only regenerates if gm × R > 1 → pairs need enough fins to switch all the tail current with a 0.3 V input
+- Latch only regenerates if gm × R > 1, so the pairs need enough fins to switch all the tail current with a 0.3 V input
 - Simulated each sizing bit by bit at 14 Gb/s, raised gm × R where it failed:
 
 | Sizing | R | Tail | Pair fins (data, hold / clock) | Result |
 |---|---|---|---|---|
 | first | 1 kΩ | 300 µA | 4 / 4 | fails at 1.0 V and 0.7 V (19/28): gain < 1, outputs ~0.08 V |
-| A | 2 kΩ | 150 µA | 8 / 8 | 1.0 V tt, ss −40, ff −40 pass; **ss 125 °C fails** (8/20) |
+| A | 2 kΩ | 150 µA | 8 / 8 | 1.0 V tt, ss −40, ff −40 pass; ss 125 °C fails (8/20) |
 | C | 1 kΩ | 300 µA | 16 / 12 | fails (6/8): more current at the same R doesn't raise the gain |
-| **D** | **3 kΩ** | **100 µA** | **12 / 8** | **every corner tried at 1.0 V passes; 0.7 V fails** |
+| D | 3 kΩ | 100 µA | 12 / 8 | every corner tried at 1.0 V passes; 0.7 V fails |
 
 ### Device table (sizing D)
 
@@ -151,11 +151,11 @@ Known from the model (defaults are assumptions to confirm):
 | 14 Gb/s | 1.0 V | ss −40 °C | 0 / 16 | 4.5 ps | 0.63 mW |
 | 14 Gb/s | 1.0 V | ff −40 °C | 0 / 16 | 4.4 ps | 0.69 mW |
 | 7 Gb/s | 1.0 V | tt 27 °C | 0 / 16 | 4.9 ps | 0.65 mW |
-| 14 Gb/s | **0.7 V** | tt 27 °C | **8 / 16** | 10.3 ps | 0.22 mW (tails starved) |
+| 14 Gb/s | 0.7 V | tt 27 °C | 8 / 16 | 10.3 ps | 0.22 mW (tails starved) |
 
-- 4.4–5.0 ps clock-to-q → inside the 5.934 ps estimate, way inside 57.1 ps. No peaking needed
+- 4.4–5.0 ps clock-to-q, inside the 5.934 ps estimate and way inside 57.1 ps. No peaking needed
 - At 0.7 V the tails collapse (0.22 vs ~0.65 mW): data common mode at 0.55 V leaves nothing for the clock pair and tail
-- vs TSPC: [demux2_cmos](demux2_cmos.md) passes 14 Gb/s from 0.7 V with 5–11 µW → **50–100× less power**
+- vs TSPC: [demux2_cmos](demux2_cmos.md) passes 14 Gb/s from 0.7 V with 5–11 µW, 50–100× less power
 
 ### Corners checked
 
@@ -165,8 +165,8 @@ Known from the model (defaults are assumptions to confirm):
 
 ### Open issues
 
-- **0.7 V doesn't work with this topology.** Options: 1.0 V supply for these 12 cells, low-voltage 2-high latch (Chalvatzis et al.), or TSPC. Reopens the Topology choice
-- Clock must arrive 0.3 V below the data common mode → [clkbuf_cml](../Clocking/clkbuf_cml.md) has to provide it
-- Each cell needs a 50 µA reference; no bias block supplies it yet
+- 0.7 V doesn't work with this topology. Options: 1.0 V supply for these 12 cells, low-voltage 2-high latch (Chalvatzis et al.), or TSPC. Reopens the Topology choice
+- Clock must arrive 0.3 V below the data common mode. Whatever makes `clk7` / `clk3p5` has to provide it: the two [div2_cml](../Clocking/div2_cml.md) dividers in [rx_clkgen](../Clocking/rx_clkgen.md), still ideal placeholders
+- Bias: sized with a 50 µA reference, but [rx_bias](../Biasing/rx_bias.md) gives 100 µA per cell (`ib_demux`), so make the mirror 1:1 (diode 4 fins)
 - ff 125 °C not run for sizing D
 - Netlists and benches aren't in the repo yet
