@@ -4,6 +4,10 @@
 // - rising edge : store d (earlier bit of the pair)
 // - falling edge: q1 <= d, q0 <= stored bit
 // Both outputs change together on the falling edge; each bit lasts two input bit periods.
+//
+// Topology modelled: TSPC flip-flop 1:2 cell (single-phase clock, binary tree).
+// - Scheytt et al., "60 Gb/s 1:4 demultiplexer in 22-nm FD-SOI," IEEE TVLSI, vol. 34, no. 2
+// - Wang & Lee, JSSC 2010 (TSPC vs CML latch: ~1/10 the power at 10 Gb/s in 65 nm)
 
 `ifndef DEMUX2_CMOS_VA
 `define DEMUX2_CMOS_VA

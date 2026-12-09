@@ -14,6 +14,11 @@
 //
 // Phase 0 resolves on the falling edge (reading phase 1's level), phase 1 on the
 // rising edge (reading phase 0's level), so each reads a value that is not changing.
+//
+// Topology modelled: half-rate loop-unrolled PAM4 DFE, 12 slicers per phase + 4:1 select.
+// - Kasturia & Winters, "Techniques for high-speed implementation of nonlinear
+//   cancellation," IEEE JSAC, 1991 (loop unrolling)
+// - Wang & Lee, "A 21-Gb/s 87-mW transceiver with FFE/DFE/analog equalizer," JSSC 2010
 
 `ifndef DFE1_UNROLLED_HR_VA
 `define DFE1_UNROLLED_HR_VA

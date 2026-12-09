@@ -6,7 +6,11 @@
 // - rising edge : store d (earlier bit of the pair)
 // - falling edge: q1 <= d, q0 <= stored bit
 // Both outputs change together on the falling edge; each bit lasts two input bit periods.
-
+//
+// Topology modelled: 5-latch master-slave CML demux (static latches, shunt peaking).
+// - Kehrer et al., "40-Gb/s 2:1 MUX and 1:2 DEMUX in 120-nm CMOS," JSSC 2003
+// - Zhang et al., "," J. Semiconductors 2009
+A 20-Gb/s 1:2 DEMUX in 0.18-um CMOS
 `ifndef DEMUX2_CML_VA
 `define DEMUX2_CML_VA
 `include "disciplines.vams"
@@ -19,7 +23,7 @@ module demux2_cml(d_p, d_n, clk_p, clk_n, q0_p, q0_n, q1_p, q1_n);
     parameter real vdd = 1.0 from (0:inf);
     parameter real v_swing = 0.300 from (0:inf);
     parameter real v_cm = vdd - v_swing / 2.0;
-    parameter real tt = 10.0e-12 from (0:inf);   // output rise/fall time
+    parameter real tt = 10.0e-12 from (0:inf); // output rise/fall time
     parameter integer init_q0 = 0 from [0:1];
     parameter integer init_q1 = 0 from [0:1];
 
