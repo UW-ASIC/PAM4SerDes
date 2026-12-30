@@ -5,7 +5,13 @@
     verilator
     yosys
     gtkwave
-    python312Packages.cocotb
+    # cocotb's own tests need ghdl-mcode, which has no aarch64-linux build: skip them on arm64
+    (
+      if stdenv.hostPlatform.isAarch64 then
+        python312Packages.cocotb.overridePythonAttrs (_: { doCheck = false; })
+      else
+        python312Packages.cocotb
+    )
 
     # OpenLane Dependencies
     openroad
