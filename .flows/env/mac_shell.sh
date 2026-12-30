@@ -47,12 +47,14 @@ install_with_brew() {
         echo "✅ $pkg already installed."
     fi
 }
-# Force amd64 container on macOS (Apple Silicon)
+# Container matches the Mac's own CPU: emulating amd64 on Apple Silicon breaks the build
+# (under Rosetta VerA's zig build crashes, under QEMU nix can't start builds)
 DOCKER_PLATFORM=""
 DOCKER_SECURITY_OPT=""
 if [[ "$(uname -s)" == "Darwin" ]]; then
-    DOCKER_PLATFORM="--platform=linux/amd64"
-    echo "🍎 macOS detected — using linux/amd64 container"
+    if [[ "$(uname -m)" == "arm64" ]]; then DOCKER_ARCH=arm64; else DOCKER_ARCH=amd64; fi
+    DOCKER_PLATFORM="--platform=linux/$DOCKER_ARCH"
+    echo "🍎 macOS detected — using linux/$DOCKER_ARCH container"
     DOCKER_SECURITY_OPT="--security-opt seccomp=unconfined"
 fi
 
@@ -129,7 +131,7 @@ fi
 if [[ "$(docker images -q $IMAGE_NAME 2>/dev/null)" == "" ]]; then
     echo "🐳 Building Docker image '$IMAGE_NAME'..."
 fi
-docker build $DOCKER_PLATFORM -t $IMAGE_NAME "$SCRIPT_DIR"
+docker build $DOCKER_PLATFORM --build-arg ENV_TYPE="${TYPE_ARG##* }" -t $IMAGE_NAME "$SCRIPT_DIR"
 
 # Start XQuartz if not running
 if ! pgrep -q XQuartz; then
@@ -147,8 +149,9 @@ fi
 IP=$(ifconfig en0 | grep inet | awk '$1=="inet" {print $2}' 2>/dev/null)
 [ -z "$IP" ] && IP=$(ifconfig | grep 'inet ' | grep -v '127.0.0.1' | awk 'NR==1{print $2}')
 
-# Allow X11 connections
-xhost +$IP >/dev/null 2>&1 || true
+# Allow X11 connections. XQuartz puts xhost in /opt/X11/bin, which is only on PATH after a re-login.
+XHOST=$(command -v xhost || echo /opt/X11/bin/xhost)
+"$XHOST" +$IP >/dev/null 2>&1 || echo "⚠️  Could not allow X11 from $IP: GUI tools such as xschem will not open (run: $XHOST +$IP)"
 
 # Enter container
 echo "🚀 Entering EDA environment..."

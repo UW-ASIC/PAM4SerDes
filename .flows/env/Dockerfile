@@ -19,6 +19,8 @@ COPY shell.nix Analog.nix Digital.nix osnap7.nix /workspace/
 
 ENV QT_X11_NO_MITSHM=1
 
-RUN nix-shell --run "echo 'Environment built successfully'"
+# Pre-build the same environment type env.sh detected, so an analog project skips the digital tools
+ARG ENV_TYPE=mixed
+RUN nix-shell --argstr type "$ENV_TYPE" --run "echo 'Environment built successfully'"
 
 CMD ["/bin/bash"]
