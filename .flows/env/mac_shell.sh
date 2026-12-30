@@ -52,7 +52,8 @@ install_with_brew() {
 DOCKER_PLATFORM=""
 DOCKER_SECURITY_OPT=""
 if [[ "$(uname -s)" == "Darwin" ]]; then
-    if [[ "$(uname -m)" == "arm64" ]]; then DOCKER_ARCH=arm64; else DOCKER_ARCH=amd64; fi
+    # Ask the hardware, not uname: a shell running under Rosetta reports x86_64 on Apple Silicon
+    if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" == "1" ]]; then DOCKER_ARCH=arm64; else DOCKER_ARCH=amd64; fi
     DOCKER_PLATFORM="--platform=linux/$DOCKER_ARCH"
     echo "🍎 macOS detected — using linux/$DOCKER_ARCH container"
     DOCKER_SECURITY_OPT="--security-opt seccomp=unconfined"
@@ -130,6 +131,12 @@ fi
 # nothing changed). This comes after the setup phase, which installs and starts Docker.
 if [[ "$(docker images -q $IMAGE_NAME 2>/dev/null)" == "" ]]; then
     echo "🐳 Building Docker image '$IMAGE_NAME'..."
+    # Building VerA on arm64 needs ~12 GB; with less, the build is killed partway with "signal KILL"
+    DOCKER_MEM=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
+    if [[ "$DOCKER_ARCH" == "arm64" && "$DOCKER_MEM" -lt 11000000000 ]]; then
+        echo "⚠️  Docker has $((DOCKER_MEM / 1000000000)) GB of memory. The first build needs about 12 GB:"
+        echo "   Docker Desktop → Settings → Resources → Memory, then run ./env.sh again."
+    fi
 fi
 docker build $DOCKER_PLATFORM --build-arg ENV_TYPE="${TYPE_ARG##* }" -t $IMAGE_NAME "$SCRIPT_DIR"
 
